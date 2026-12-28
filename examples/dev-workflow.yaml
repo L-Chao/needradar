@@ -1,0 +1,18 @@
+id: dev-workflow
+name: 开发者持续集成
+description: 找出团队为减少测试等待或失败重试做了哪些额外工作
+audience: [维护 CI 的开发者]
+sources:
+  github:
+    queries:
+      - 'repo:actions/runner is:open "workaround"'
+  hackernews:
+    queries: ["flaky tests", "CI pipeline"]
+collection:
+  lookback_days: 30
+  max_per_query: 8
+  max_candidates: 12
+analysis:
+  max_opportunities: 3
+  language: zh-CN
+exclude: [广告, 没有具体影响的泛讨论]

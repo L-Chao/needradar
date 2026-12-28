@@ -1,0 +1,21 @@
+id: ai-coding
+name: AI 编程工具
+enabled: true
+description: 研究开发者的成本、效率、配置和协作问题
+audience: [独立开发者, AI 编程工具重度用户, 小型研发团队]
+sources:
+  github:
+    queries:
+      - 'repo:anthropics/claude-code is:open "workaround"'
+      - 'repo:anthropics/claude-code is:open "subagent" "tokens"'
+      - 'repo:openai/codex is:open "usage limits"'
+  hackernews:
+    queries: ["AI coding", "Claude Code"]
+collection:
+  lookback_days: 7
+  max_per_query: 10
+  max_candidates: 20
+analysis:
+  max_opportunities: 6
+  language: zh-CN
+exclude: [产品推广, 无具体任务的泛讨论, 缺少实际影响的一次性故障]

@@ -1,0 +1,17 @@
+.venv/
+.uv-*/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+build/
+.env*
+.needradar/
+*.db*
+*.sqlite*
+reports/
+materials*.json
+analysis*.json
+.DS_Store
