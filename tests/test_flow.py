@@ -63,7 +63,7 @@ def test_version_frozen_idempotent_export(db, topic, now, issue, card):
         submit(db, batch["id"], EMPTY)
     assert first["opportunities"][0]["evidence"][0]["url"] == issue["html_url"]
     second = prepare(db, topic)
-    assert second["materials"][0]["body"] == "edited"
+    assert second["materials"][0]["excerpts"][0]["text"] == "edited"
     report = submit(db, second["id"], raw)
     assert report["revision"] == 2
     assert report["opportunities"][0]["evidence"][0]["url"] == changed["html_url"]
@@ -170,14 +170,14 @@ def test_payment_scoring(db, topic, now, issue, card, kind, tag, value, level):
 
 
 def test_author_count(card):
-    from needradar.analysis import Card, score
+    from needradar.analysis import Opportunity, score
 
     rows = [
         dict(source="github", author=a, created="2026-01-01")
         for a in [None, "a", "a", "b", "c", "d"]
     ]
     rows.append(dict(source="hackernews", author="d", created="2026-01-02"))
-    parsed = Card.model_validate(card)
+    parsed = Opportunity.model_validate(card)
     assert [score(parsed, rows[:n])["points"]["independence"] for n in range(1, 8)] == [
         0,
         3,
@@ -191,13 +191,13 @@ def test_author_count(card):
 
 
 def test_hidden_payment_cannot_be_quoted(db, topic, now, issue, card):
-    run(db, topic, now, dict(issue, body="X" * 700 + " I paid for the tool."))
+    run(db, topic, now, dict(issue, body="X" * 1600 + " Unseen sentence." + "Y" * 1800))
     batch = prepare(db, topic)
     material = batch["materials"][0]
-    assert material["truncated"] and len(material["body"]) == 700
+    assert material["truncated"] and sum(len(x["text"]) for x in material["excerpts"]) <= 1200
     assert "purchase" not in json.dumps(material)
     card["payment"].update(type="paid", target="software", refs=[1])
-    card["evidence"][0].update(signals=["purchase"], quote="I paid for the tool.")
+    card["evidence"][0].update(signals=["purchase"], quote="Unseen sentence.")
     with pytest.raises(ValueError, match="quote"):
         submit(db, batch["id"], json.dumps(dict(opportunities=[card])))
 

@@ -15,3 +15,6 @@ reports/
 materials*.json
 analysis*.json
 .DS_Store
+
+review*.json
+labels*.json

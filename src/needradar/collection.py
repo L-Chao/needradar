@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
 from .collectors import Result, search
-from .processing import signals
+from .processing import priority, signals
 from .storage import encode
 
 
@@ -26,7 +26,7 @@ def store_post(db, topic, p):
             p.author,
             p.created.isoformat(),
             encode(tags),
-            len(tags),
+            priority(tags),
         ),
     )
     vid = db.execute("SELECT id FROM versions WHERE post=? AND digest=?", (pid, digest)).fetchone()[
@@ -53,13 +53,15 @@ def collect(db, topic, client, now=None):
         if not subscription.enabled:
             continue
         blocked = False
-        for query in dict.fromkeys(subscription.queries):
+        for query in dict.fromkeys(subscription.nodes or subscription.queries):
             result = (
                 Result("skipped_limit")
                 if blocked
-                else search(client, source, query, since, now, options.max_per_query)
+                else search(
+                    client, source, query, since, now, options.max_per_query, subscription.queries
+                )
             )
-            blocked = blocked or result.status == "rate_limited"
+            blocked = blocked or result.status in {"rate_limited", "partial_rate_limited"}
             queries.append(
                 dict(
                     source=source,
@@ -74,7 +76,7 @@ def collect(db, topic, client, now=None):
     statuses = {q["status"] for q in queries}
     if statuses <= {"ok", "empty"}:
         status = "ok" if matches else "empty"
-    elif statuses & {"ok", "empty", "truncated", "partial"}:
+    elif statuses & {"ok", "empty", "truncated", "partial", "partial_rate_limited"}:
         status = "partial"
     else:
         status = "failed"

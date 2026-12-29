@@ -9,14 +9,14 @@ from needradar.storage import database, get_topic
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("NEEDRADAR_HOME", str(tmp_path))
-    for name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "NEEDRADAR_API_KEY"):
+    for name in ("V2EX_TOKEN", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "NEEDRADAR_API_KEY"):
         monkeypatch.delenv(name, raising=False)
 
     def offline(*args, **kwargs):
         pytest.fail("unexpected network access")
 
     monkeypatch.setattr(socket.socket, "connect", offline)
-    monkeypatch.setattr("needradar.collectors.time.sleep", lambda *_: None)
+    monkeypatch.setattr("needradar.collectors.base.time.sleep", lambda *_: None)
 
 
 @pytest.fixture
@@ -64,6 +64,12 @@ def story():
 def card():
     return dict(
         title="title",
+        solo=True,
+        mvp="prototype",
+        alternative_gap="slow",
+        business="unknown",
+        channel="community",
+        stop_if="no use",
         audience="dev",
         scenario="task",
         pain="slow",

@@ -11,6 +11,10 @@ sources:
       - 'repo:openai/codex is:open "usage limits"'
   hackernews:
     queries: ["AI coding", "Claude Code"]
+  v2ex:
+    enabled: false
+    nodes: [programmer, aigc, openai, claude]
+    queries: [AI 编程, Codex, Claude Code, Cursor, 编程助手]
 collection:
   lookback_days: 7
   max_per_query: 10

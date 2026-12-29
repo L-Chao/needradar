@@ -28,6 +28,8 @@ STATUS = {
     "truncated": "达上限或结果不完整",
     "partial": "部分可用",
     "failed": "失败",
+    "missing_token": "未配置来源令牌",
+    "partial_rate_limited": "部分采集后限流",
     "rate_limited": "限流",
     "skipped_limit": "限流后跳过",
     "timeout": "超时",
@@ -54,8 +56,11 @@ def card_lines(c, index):
         "### 原帖自述",
         "",
     ]
+    if "grade" in c:
+        lines[0] += f" · 适配 {c['grade']} · ID {c['id']}"
+        lines.insert(5, f"- 替代方案缺口　{safe(c['alternative_gap'])}")
     for e in c["evidence"]:
-        label = "GitHub" if e["source"] == "github" else "Ask HN"
+        label = {"github": "GitHub", "hackernews": "Ask HN", "v2ex": "V2EX"}[e["source"]]
         lines.append(
             f"- [材料 {e['ref']} · {label} · {e['created'][:10]}]({e['url']})　{safe(e['claim'])}"
         )
@@ -83,6 +88,17 @@ def card_lines(c, index):
             "",
         ]
     )
+    if "grade" in c:
+        at = next(i for i, line in enumerate(lines) if line.startswith("- 假设"))
+        lines[at + 1 : at + 1] = [
+            f"- {label}　{safe(c[key])}"
+            for key, label in [
+                ("mvp", "两周原型"),
+                ("channel", "访谈渠道"),
+                ("business", "商业化假设"),
+                ("stop_if", "停止条件"),
+            ]
+        ]
     for k in ("pain", "action", "feasibility", "reachability"):
         a = c["assessment"][k]
         lines.append(f"- {LABELS[k]} {a['value']}/5　{safe(a['reason'])}")
@@ -93,6 +109,11 @@ def markdown(data):
     s = data["collection"]
     cards = data["opportunities"]
     pay_refs = {ref for c in cards for ref in c["payment"]["refs"]}
+    excerpt_note = (
+        "正文按信号选取原文片段，合计最多 1,200 字符"
+        if "recommended" in data
+        else "正文最多取前 700 字符"
+    )
     lines = [
         f"# 拾需日报 · {safe(data['name'])}",
         "",
@@ -102,11 +123,20 @@ def markdown(data):
         "",
         f"最近采集窗口（UTC）为 {s['since'][:16]} 至 {s['until'][:16]}。共命中 {s['hits']} 次，去重后 {s['unique']} 条，新增 {s['new']} 条，更新 {s['updated']} 条。",
         "",
-        "仅抽样公开主帖，分析可包含往期积压材料。正文最多取前 700 字符，账号按平台统计。原帖自述未经独立复现，排序用于安排访谈，不能推算市场规模。",
+        f"仅抽样公开主帖，分析可包含往期积压材料。{excerpt_note}，账号按平台统计。原帖自述未经独立复现，排序用于安排访谈，不能推算市场规模。",
         "",
         "## 采集范围",
         "",
     ]
+    if "recommended" in data:
+        lines.append(
+            "本批入选　"
+            + " · ".join(f"{k} {v} 条" for k, v in sorted(data["selected"].items()))
+            + "。"
+        )
+        lines.append(f"按个人开发适配度推荐 {len(data['recommended'])} 项。完整归档见 JSON。")
+        lines.append("")
+        cards = [c for c in cards if c["id"] in data["recommended"]]
     for q in s["queries"]:
         state = STATUS.get(q["status"], q["status"])
         lines.append(
@@ -114,7 +144,11 @@ def markdown(data):
         )
     lines.append("")
     if not cards:
-        lines.append("本批未发现证据足够的需求。")
+        lines.append(
+            "本批未发现证据足够的需求。"
+            if not data["opportunities"]
+            else "本批暂无推荐，候选仍可在 JSON 归档中查阅。"
+        )
     for i, c in enumerate(cards, 1):
         lines.extend(card_lines(c, i))
     return "\n".join(lines).rstrip() + "\n"

@@ -1,6 +1,6 @@
 [project]
 name = "needradar"
-version = "0.1.0"
+version = "0.2.0"
 description = "Discover product needs in public discussions using your current AI session"
 requires-python = ">=3.12,<3.13"
 dependencies = [

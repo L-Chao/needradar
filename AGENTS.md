@@ -14,7 +14,7 @@ uv run ruff check
 uv run pytest -q
 ```
 
-本机调试时可先执行 `export NEEDRADAR_HOME="$PWD/.needradar"` 隔离数据库。只有 collect 需要访问社区。已安装环境可直接用 `.venv/bin/needradar`。测试用临时目录和 HTTPX MockTransport，禁止依赖真实网络或模型凭据。
+本机调试时可先执行 `export NEEDRADAR_HOME="$PWD/.needradar"` 隔离数据库。collect 和 doctor --online 会访问社区。已安装环境可直接用 `.venv/bin/needradar`。测试用临时目录和 HTTPX MockTransport，禁止依赖真实网络或模型凭据。
 
 ## 代码边界
 

@@ -1,0 +1,50 @@
+{"text":"I wrote a script to reconcile exports.","signal":"self_built"}
+{"text":"我自己写了个插件核对数据。","signal":"self_built"}
+{"text":"We built our own tool to find duplicate orders.","signal":"self_built"}
+{"text":"自制报表工具支持离线。","signal":"self_built"}
+{"text":"We measured it with a small script.","signal":"self_built"}
+{"text":"I paid for a log viewer for this exact problem.","signal":"purchase"}
+{"text":"为此花钱请人整理表格。","signal":"purchase"}
+{"text":"We already purchased reconciliation software.","signal":"purchase"}
+{"text":"我已付费购买了批量转换工具。","signal":"purchase"}
+{"text":"I bought a backup utility for these files.","signal":"purchase"}
+{"text":"My budget is $20 for this.","signal":"budget"}
+{"text":"求购一款离线同步软件。","signal":"budget"}
+{"text":"I am willing to pay for an importer.","signal":"budget"}
+{"text":"我们愿意付费请人做迁移。","signal":"budget"}
+{"text":"I would pay for this capability.","signal":"budget"}
+{"text":"I switched to another editor.","signal":"switching"}
+{"text":"导入总是失败，我换成另一个客户端了。","signal":"switching"}
+{"text":"We migrated to a different task manager.","signal":"switching"}
+{"text":"I am looking for a replacement.","signal":"seeking"}
+{"text":"有没有工具可以检查重复发票？","signal":"seeking"}
+{"text":"Any cheaper alternatives?","signal":"seeking"}
+{"text":"求推荐能自动备份的应用。","signal":"seeking"}
+{"text":"I manually retype order numbers.","signal":"workaround"}
+{"text":"只能手动逐个对照客户记录。","signal":"workaround"}
+{"text":"Our workaround is to use two screens.","signal":"workaround"}
+{"text":"We lose 3 hours to reconciliation.","signal":"quantified_impact"}
+{"text":"整理附件花了 50 分钟。","signal":"quantified_impact"}
+{"text":"Reindexing takes 100 seconds.","signal":"quantified_impact"}
+{"text":"每天都在复制数据。","signal":"recurring"}
+{"text":"The process fails every time.","signal":"recurring"}
+{"text":"Feature request for an icon.","signal":"wish"}
+{"text":"希望增加夜间模式。","signal":"wish"}
+{"text":"We just launched a product.","signal":"promotion"}
+{"text":"限时优惠，立即购买！","signal":"promotion"}
+{"text":"Try our brand new dashboard.","signal":"promotion"}
+{"text":"昨天的问题已经解决了。","signal":"resolved"}
+{"text":"This is now fixed.","signal":"resolved"}
+{"text":"已经修复，无需跟进。","signal":"resolved"}
+{"text":"Issue resolved after restart.","signal":"resolved"}
+{"text":"I paid for my ChatGPT subscription.","signal":null}
+{"text":"本月额度预算耗尽。","signal":null}
+{"text":"We are hiring a full time developer.","signal":null}
+{"text":"招聘兼职，按单结算。","signal":null}
+{"text":"I am not willing to pay.","signal":null}
+{"text":"我们没有预算。","signal":null}
+{"text":"No known workaround.","signal":null}
+{"text":"I love this editor.","signal":null}
+{"text":"What is the future of AI?","signal":null}
+{"text":"刚刚报错了。","signal":null}
+{"text":"收到一封续费提醒。","signal":null}

@@ -1,0 +1,40 @@
+indie-hacker:
+  name: 独立开发
+  audience: [独立开发者, 小型创业团队]
+  description: 产品开发、推广、收款和运营中的重复劳动
+  github: ['repo:stripe/stripe-node "workaround"', 'repo:vercel/next.js "manually"']
+  hackernews: ["solo founder", "indie hacker", "accept payments"]
+  nodes: [create, ideas, qna]
+  keywords: [独立开发, 出海, 收款, 推广]
+developer-tools:
+  name: 开发者工具
+  audience: [软件工程师, 测试与运维人员]
+  description: 开发调试、测试、部署中的自救与效率问题
+  github: ['repo:actions/runner "workaround"', 'repo:microsoft/vscode "manually"']
+  hackernews: ["developer tools", "flaky tests"]
+  nodes: [programmer, qna]
+  keywords: [调试, 测试, 部署, 开发工具]
+ai-agent:
+  name: AI Agent 工作流
+  audience: [Agent 工作流开发者]
+  description: 工具调用、任务编排和自动化的成本与可靠性
+  github: ['repo:langchain-ai/langchain "workaround"', 'repo:openai/openai-agents-python "manually"']
+  hackernews: ["AI agent", "agent workflow"]
+  nodes: [aigc, programmer]
+  keywords: [agent, 智能体, 工作流]
+productivity:
+  name: 个人生产力
+  audience: [知识工作者]
+  description: 文件整理、信息管理与重复办公
+  github: ['repo:logseq/logseq "workaround"', 'repo:obsidianmd/obsidian-releases "manually"']
+  hackernews: ["note taking", "document management"]
+  nodes: [qna, ideas]
+  keywords: [笔记, 文件管理, 自动化, 效率]
+small-business:
+  name: 小微企业
+  audience: [小微企业主, 个体经营者]
+  description: 客户管理、订单、表格和财务对账
+  github: ['repo:frappe/erpnext "manually"', 'repo:odoo/odoo "workaround"']
+  hackernews: ["small business", "invoicing", "spreadsheets"]
+  nodes: [qna, create]
+  keywords: [小微企业, 表格, 开票, 对账, 订单]

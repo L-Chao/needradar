@@ -1,6 +1,10 @@
 import re
 import unicodedata
+from collections import Counter
 from html.parser import HTMLParser
+from pathlib import Path
+
+import yaml
 
 
 class PlainText(HTMLParser):
@@ -35,16 +39,74 @@ def clean(raw):
     )
 
 
-RULES = {
-    "workaround": r"workaround|wrote (?:a |my own )?script|manually|hacky|手动|自制|绕过",
-    "quantified_impact": r"\d+\s*(?:hours?|mins?|minutes?|seconds?|%|tokens?|小时|分钟|次)",
-    "recurring": r"every (?:day|time|week)|keeps? |repeated|frequently|反复|每天|每次",
-    "seeking": r"looking for|alternative|how (?:do|can) (?:i|you)|替代|求推荐",
-    "switching": r"switched to|migrated to|换成|迁移到",
-    "budget": r"budget|would pay|willing to pay|愿意付|预算",
-    "purchase": r"\bpaid\b|bought|purchased|付费|花了",
-}
+RULES = yaml.safe_load(Path(__file__).with_name("signals.yaml").read_text(encoding="utf8"))
+PATTERNS = {k: re.compile(rule["pattern"], re.I) for k, rule in RULES.items()}
+
+
+def matches(text):
+    for key, pattern in PATTERNS.items():
+        exclude = RULES[key].get("exclude")
+        for match in pattern.finditer(text):
+            if exclude and re.search(
+                exclude, text[max(0, match.start() - 24) : match.end() + 45], re.I
+            ):
+                continue
+            yield key, match.start()
+            break
 
 
 def signals(text):
-    return [k for k, pattern in RULES.items() if re.search(pattern, text, re.I)]
+    return [key for key, _ in matches(text)]
+
+
+def priority(tags):
+    return sum(RULES[key]["weight"] for key in set(tags))
+
+
+def excerpts(body):
+    """Intervals in cleaned text. Never join non-contiguous evidence for quotation."""
+    if len(body) <= 1200:
+        return [{"start": 0, "text": body}]
+    positions = sorted(matches(body), key=lambda m: -RULES[m[0]]["weight"])
+    ranges = [(0, 300)]
+    for key, pos in positions:
+        if RULES[key]["weight"] <= 0 or any(a <= pos < b - 50 for a, b in ranges):
+            continue
+        start = min(len(body) - 300, max(0, pos - 100))
+        ranges.append((start, start + 300))
+        if len(ranges) == 4:
+            break
+    ranges[0] = (0, 300 * (5 - len(ranges)))
+    merged = []
+    for start, end in sorted(ranges):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    return [{"start": a, "text": body[a:b]} for a, b in merged]
+
+
+def select(rows, limit):
+    """Reserve source slots, cap each GitHub repository, then fill spare slots."""
+    ranked = sorted(
+        rows,
+        key=lambda r: (priority(signals(r["title"] + " " + r["body"])), r["created"], -r["id"]),
+        reverse=True,
+    )
+    selected = set()
+    counts = Counter()
+    repos = Counter()
+    for quota, cap in [(1, True), (2, True), (limit, True), (limit, False)]:
+        for r in ranked:
+            if len(selected) >= limit:
+                break
+            source = r["source"]
+            if r["id"] in selected or counts[source] >= quota:
+                continue
+            repo = r["url"].split("/issues/")[0].casefold()
+            if cap and source == "github" and repos[repo] >= max(1, limit // 2):
+                continue
+            selected.add(r["id"])
+            counts[source] += 1
+            repos[repo] += 1
+    return [r for r in ranked if r["id"] in selected]

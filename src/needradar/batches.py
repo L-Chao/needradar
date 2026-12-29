@@ -1,10 +1,34 @@
 import json
+from collections import Counter
 from datetime import datetime
 from hashlib import sha256
 from uuid import uuid4
 
-from .analysis import PROMPT, VERSION, Result, score, validate
+from .analysis import PROMPT, VERSION, Opportunity, Result, grade, score, validate
+from .library import latest_status
+from .processing import excerpts, select
 from .storage import encode
+
+
+def replay(db, batch):
+    """Reopen the exact frozen packet, not today's version of the discussion."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT * FROM batches WHERE id=? AND result IS NOT NULL", (batch,)
+        ).fetchone()
+        if not row:
+            raise ValueError("请选择已完成的批次")
+        key = uuid4().hex
+        packet = json.loads(row["packet"])
+        packet["id"] = key
+        packet["replay_of"] = batch
+        db.execute(
+            "INSERT INTO batches VALUES(?,?,?,?,?,NULL)",
+            (key, row["topic"], row["config_key"], encode(packet), row["summary"]),
+        )
+        db.execute("INSERT INTO items SELECT ?,ref,version FROM items WHERE batch=?", (key, batch))
+        return packet
 
 
 def prepare(db, topic, limit=12, force=False):
@@ -13,10 +37,11 @@ def prepare(db, topic, limit=12, force=False):
     with db:
         db.execute("BEGIN IMMEDIATE")
         if not force:
+            legacy_key = sha256(encode(["host-v1", context]).encode()).hexdigest()
             pending = db.execute(
-                """SELECT packet FROM batches WHERE topic=? AND config_key=?
+                """SELECT packet FROM batches WHERE topic=? AND config_key IN (?,?)
                 AND result IS NULL ORDER BY rowid LIMIT 1""",
-                (topic.id, config_key),
+                (topic.id, config_key, legacy_key),
             ).fetchone()
             if pending:
                 return json.loads(pending[0])
@@ -26,9 +51,10 @@ def prepare(db, topic, limit=12, force=False):
             WHERE c.topic=? AND (? OR NOT EXISTS (
                 SELECT 1 FROM items i JOIN batches b ON b.id=i.batch
                 WHERE i.version=v.id AND b.topic=c.topic AND b.config_key=? AND b.result IS NOT NULL))
-            ORDER BY v.priority DESC,v.created DESC,v.id LIMIT ?""",
-            (topic.id, force, config_key, min(limit, topic.collection.max_candidates)),
+            """,
+            (topic.id, force, config_key),
         ).fetchall()
+        rows = select(rows, min(limit, topic.collection.max_candidates))
         if not rows:
             return {"id": None, "materials": [], "status": "no_pending"}
         run = db.execute(
@@ -41,8 +67,8 @@ def prepare(db, topic, limit=12, force=False):
                 source=r["source"],
                 created=r["created"],
                 title=r["title"][:300],
-                body=r["body"][:700],
-                truncated=len(r["body"]) > 700 or len(r["title"]) > 300,
+                excerpts=excerpts(r["body"]),
+                truncated=len(r["body"]) > 1200 or len(r["title"]) > 300,
             )
             for i, r in enumerate(rows, 1)
         ]
@@ -73,6 +99,8 @@ def archive_card(db, topic, batch, card, refs):
     ).fetchone()[0]
     data = card.model_dump()
     data.update(score(card, rows))
+    if isinstance(card, Opportunity):
+        data.update(id=oid, grade=grade(card))
     for e, r in zip(data["evidence"], rows, strict=True):
         payment = card.payment.type if e["ref"] in card.payment.refs else None
         db.execute(
@@ -107,6 +135,8 @@ def submit(db, key, raw):
         topic = batch["topic"]
         cards = [archive_card(db, topic, key, card, refs) for card in result.opportunities]
         cards.sort(key=lambda c: (c["score"], c["level"], c["latest"]), reverse=True)
+        if packet["version"] == VERSION:
+            cards.sort(key=lambda c: c["grade"])
         day = datetime.now().astimezone().date().isoformat()
         revision = db.execute(
             "SELECT coalesce(max(revision),0)+1 FROM reports WHERE topic=? AND day=?", (topic, day)
@@ -122,6 +152,13 @@ def submit(db, key, raw):
             analyzed=len(refs),
             opportunities=cards,
         )
+        if packet["version"] == VERSION:
+            report["selected"] = dict(Counter(m["source"] for m in packet["materials"]))
+            report["recommended"] = [
+                c["id"]
+                for c in cards
+                if c["grade"] != "C" and latest_status(db, c["id"]) not in {"ignored", "rejected"}
+            ][:3]
         db.execute("UPDATE batches SET result=? WHERE id=?", (encoded, key))
         db.execute(
             "INSERT INTO reports VALUES(?,?,?,?,?)", (key, topic, day, revision, encode(report))

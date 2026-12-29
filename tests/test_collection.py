@@ -98,12 +98,12 @@ def test_bad_links_and_partial_rows(now, issue):
 
 def test_clean_signals():
     assert clean("a\x00 b\t <style>secret</style> c\u202e") == "a b c"
-    assert signals("手动 workaround 每天 2 hours 预算") == [
+    assert set(signals("手动 workaround 每天 2 hours 预算")) == {
         "workaround",
         "quantified_impact",
         "recurring",
         "budget",
-    ]
+    }
 
 
 def test_retry_after_stops_only_current_source(db, topic, now):

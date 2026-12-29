@@ -1,6 +1,7 @@
 """CLI for public discussion research."""
 
 import json
+import os
 import sqlite3
 import sys
 from functools import wraps
@@ -13,9 +14,11 @@ import yaml
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import batches, collection, reports
+from . import batches, collection, library, reports
+from .library import Grade, Status
 from .storage import database, get_topic, home, save_topic
 from .topics import Topic
+from .topics import templates as catalog
 
 app = typer.Typer(no_args_is_help=True, help="NeedRadar · 拾需", pretty_exceptions_enable=False)
 
@@ -79,7 +82,7 @@ def collect(topic: str = "ai-coding"):
     """按主题采集，展示每条查询的状态。"""
     with (
         database() as db,
-        httpx.Client(timeout=15, headers={"User-Agent": "NeedRadar/0.1"}) as client,
+        httpx.Client(timeout=15, headers={"User-Agent": "NeedRadar/0.2"}) as client,
     ):
         summary = collection.collect(db, get_topic(db, topic), client)
         if summary["status"] == "failed":
@@ -95,10 +98,16 @@ def prepare(
     limit: Annotated[int, typer.Option(min=1, max=100)] = 12,
     format: Literal["json"] = "json",
     force: bool = False,
+    from_batch: str | None = None,
 ):
     """生成冻结分析材料。--force 显式重分析。"""
     with database() as db:
-        output(batches.prepare(db, get_topic(db, topic), limit, force))
+        if from_batch:
+            if force:
+                raise ValueError("--from-batch 与 --force 不能同时使用")
+            output(batches.replay(db, from_batch))
+        else:
+            output(batches.prepare(db, get_topic(db, topic), limit, force))
 
 
 @command
@@ -120,3 +129,138 @@ def report(topic: str = "ai-coding", id: str | None = None):
     with database() as db:
         data = batches.snapshot(db, topic, id)
     output(reports.write(data))
+
+
+@command
+def templates():
+    """查看六个内置研究主题。"""
+    output([dict(id=t.id, name=t.name, description=t.description) for t in catalog().values()])
+
+
+@command
+def subscribe(template: str, v2ex: bool = False):
+    """启用模板或为现有订阅增开 V2EX，不覆盖自定义查询。"""
+    available = catalog()
+    if template not in available:
+        raise ValueError("未知模板，请查看 templates")
+    with database() as db:
+        exists = db.execute("SELECT 1 FROM topics WHERE id=?", (template,)).fetchone()
+        topic = get_topic(db, template, active=False) if exists else available[template]
+        if topic.archived:
+            raise ValueError("主题已归档，请用 topic-import 显式恢复")
+        topic.enabled = True
+        if v2ex:
+            topic.sources.setdefault("v2ex", available[template].sources["v2ex"]).enabled = True
+        save_topic(db, topic, replace=bool(exists))
+        output(topic.model_dump())
+
+
+@command
+def doctor(online: bool = False):
+    """默认只检查本地环境，--online 探测公开来源。"""
+    root = Path.cwd()
+    checks = {
+        "python": sys.version.split()[0],
+        "data": str(home()),
+        "codex_skill": (root / ".agents/skills/needradar/SKILL.md").is_file(),
+        "claude_skill": (root / ".claude/skills/needradar/SKILL.md").is_file(),
+        "v2ex_token": bool(os.getenv("V2EX_TOKEN", "").strip()),
+    }
+    with database() as db:
+        checks["database"] = db.execute("PRAGMA quick_check").fetchone()[0]
+        checks["writable"] = os.access(home(), os.W_OK)
+        checks["topics"] = [
+            get_topic(db, r[0], active=False).id for r in db.execute("SELECT id FROM topics")
+        ]
+    if online:
+        from datetime import UTC, datetime, timedelta
+
+        from .collectors import search
+
+        now = datetime.now(UTC)
+        with httpx.Client(timeout=10) as client:
+            checks["online"] = {
+                name: search(
+                    client,
+                    name,
+                    sub.nodes[0] if sub.nodes else sub.queries[0],
+                    now - timedelta(days=7),
+                    now,
+                    1,
+                    sub.queries,
+                ).status
+                for name, sub in catalog()["ai-coding"].sources.items()
+                if name != "v2ex" or checks["v2ex_token"]
+            }
+    suggestions = []
+    if not checks["codex_skill"] or not checks["claude_skill"]:
+        suggestions.append(
+            "在仓库根目录运行；若宿主无法发现 Skill，请直接读取 .agents/skills/needradar/SKILL.md"
+        )
+    if not checks["writable"] or checks["database"] != "ok":
+        suggestions.append("检查数据目录权限与数据库完整性，可通过 NEEDRADAR_HOME 指定可写目录")
+    if not checks["v2ex_token"]:
+        suggestions.append(
+            "V2EX 可选。仅需该来源时在本机设置 V2EX_TOKEN 并用 subscribe 增开 --v2ex"
+        )
+    if any(v not in ("ok", "empty", "truncated") for v in checks.get("online", {}).values()):
+        suggestions.append("检查网络、来源状态或令牌。出现限流请稍后重试")
+    output(dict(checks, suggestions=suggestions))
+
+
+Days = Annotated[int, typer.Option(min=1, max=3650)]
+
+
+@command
+def history(days: Days = 7, topic: str | None = None):
+    """按本地日期列出日报修订和批次 ID。"""
+    with database() as db:
+        output(list(library.history(db, topic, days)))
+
+
+@command
+def opportunities(
+    grade: Grade | None = None,
+    topic: str | None = None,
+    status: Status | None = None,
+    min_score: Annotated[int, typer.Option(min=0, max=100)] = 0,
+    days: Days = 3650,
+):
+    """查看每个机会最近一次分析和个人状态。"""
+    with database() as db:
+        output(list(library.opportunities(db, topic, days, grade, status, min_score=min_score)))
+
+
+@command
+def search(keyword: str, topic: str | None = None, days: Days = 3650):
+    """检索历史卡片并返回最近匹配版本。"""
+    with database() as db:
+        output(list(library.opportunities(db, topic, days, keyword=keyword)))
+
+
+@command
+def feedback(id: int, status: Annotated[Status, typer.Option()], reason: str = ""):
+    """按用户明确选择保存状态，理由只保留在本机。"""
+    with database() as db:
+        output(library.feedback(db, id, status, reason))
+
+
+@command
+def stats(days: Days = 14, topic: str | None = None):
+    """汇总推荐、同证据重复率和反馈状态。"""
+    with database() as db:
+        output(library.stats(db, topic, days))
+
+
+@command
+def evaluate(labels: Path | None = None, template: str | None = None):
+    """默认回放合成预筛样例。--template 批次ID 导出人工表，--labels 文件统计复核结果。"""
+    from . import evaluation
+
+    if labels and template:
+        raise ValueError("请单独使用 --template 或 --labels")
+    if not labels and not template:
+        output(evaluation.regression())
+        return
+    with database() as db:
+        output([evaluation.template(db, template)] if template else evaluation.evaluate(db, labels))
