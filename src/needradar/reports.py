@@ -143,6 +143,28 @@ def markdown(data):
             f"- {q['source']} · {safe(q['query'])} · {q['count']} 条（{state}，异常跳过 {q['skipped']} 条）"
         )
     lines.append("")
+    tracking = data.get("tracking", {})
+    if tracking.get("changes"):
+        lines.extend(["## 持续关注", ""])
+        for change in tracking["changes"]:
+            lines.append(
+                f"- **{safe(change['name'])}**（组 {change['id']}）"
+                f"　新纳入 {change['new_posts']} 条原帖，更新 {change['updates']} 个版本，"
+                f"当前共 {change['total_posts']} 条原帖。"
+                f"本期纳入的证据中，{change['action_posts']} 条有绕行、切换或购买行为，"
+                f"{change['payment_posts']} 条有付费线索。"
+            )
+        lines.extend(["", "仅统计已确认关联。新纳入的原帖可能来自往期日报。", ""])
+    if tracking.get("suggestions"):
+        lines.extend(
+            [
+                "## 待确认关联",
+                "",
+                f"本批有 {tracking['suggestions']} 对相似机会待确认，"
+                f"可用 `needradar track suggest --topic {data['topic']}` 查看。",
+                "",
+            ]
+        )
     if not cards:
         lines.append(
             "本批未发现证据足够的需求。"
@@ -160,7 +182,7 @@ def write(data):
     paths = {}
     for ext, body in [
         ("md", markdown(data)),
-        ("json", json.dumps(data, ensure_ascii=False, indent=2) + "\n"),
+        ("json", json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n"),
     ]:
         path = folder / f"report-v{data['revision']}.{ext}"
         with NamedTemporaryFile("w", dir=folder, encoding="utf8", delete_on_close=False) as tmp:

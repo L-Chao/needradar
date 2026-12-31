@@ -4,6 +4,7 @@ from datetime import datetime
 from hashlib import sha256
 from uuid import uuid4
 
+from . import similarity, tracking
 from .analysis import PROMPT, VERSION, Opportunity, Result, grade, score, validate
 from .library import latest_status
 from .processing import excerpts, select
@@ -167,6 +168,23 @@ def submit(db, key, raw):
                 for c in cards
                 if c["grade"] != "C" and latest_status(db, c["id"]) not in {"ignored", "rejected"}
             ][:3]
+            # Read history before inserting the current snapshot. Replays never
+            # create another suggestion for the same evidence set.
+            new_ids = [
+                c["id"]
+                for c in cards
+                if not db.execute(
+                    "SELECT 1 FROM evidence WHERE opportunity=? AND batch<>? LIMIT 1",
+                    (c["id"], key),
+                ).fetchone()
+            ]
+            pending = (
+                similarity.suggest(db, topic, new_ids=new_ids, incoming=cards) if new_ids else []
+            )
+            report["tracking"] = {
+                "changes": tracking.digest(db, topic, key),
+                "suggestions": len(pending),
+            }
         db.execute("UPDATE batches SET result=? WHERE id=?", (encoded, key))
         db.execute(
             "INSERT INTO reports VALUES(?,?,?,?,?)", (key, topic, day, revision, encode(report))
