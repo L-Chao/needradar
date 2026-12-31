@@ -2,30 +2,31 @@
 purchase:
   weight: 10
   pattern: '\b(?:i|we) (?:already |have )?(?:paid (?:\$[\d,.]+ )?for|bought|purchased)\b|花钱(?:买|请)|付费购买|花了\s*\d+\s*元'
-  exclude: 'subscription|plan\b|subscriber|套餐|订阅|续费|招聘'
+  exclude: 'subscription|plan\b|subscriber|negligence|mistake|price for|(?:with|from) (?:my |our )?(?:new )?(?:limit|quota|credits|tokens)\b|套餐|订阅|续费|招聘'
 budget:
   weight: 9
   pattern: '\b(?:willing to pay|would pay|budget (?:is|of|for)|looking to buy)\b|愿意付|预算|求购'
-  exclude: 'not willing|never willing|no budget|不愿意|没有预算|不想付|无预算|预算耗尽|额度预算'
+  exclude: 'not willing|never willing|no budget|(?:token|context|resource|usage|time) budget|不愿意|没有预算|不想付|无预算|预算耗尽|(?:额度|上下文|时间|资源|token)预算'
 self_built:
   weight: 8
+  exclude: '(?:assistant|agent|ai|chatgpt|claude(?: code)?|codex|copilot) (?:wrote|built|made|developed|created)'
   pattern: '\b(?:wrote|built|made|developed|created|using|with) (?:a |my own |our own )?(?:small |custom |simple |python |shell )?(?:script|tool|plugin|extension)\b|自制|(?:自己|我)写了|自建脚本'
 seeking:
   weight: 6
-  pattern: 'looking for|alternatives?\b|how (?:do|can) (?:i|you)|is there (?:a|any)|替代|求推荐|有没有工具'
+  pattern: 'looking for|\balternatives?\b(?=[^.!?。！？]{0,100}[?？])|how (?:do|can) (?:i|you)\b|is there (?:a|an|any) (?:tool|app|software|way|service|solution|alternative)\b|替代|求推荐|有没有工具'
 switching:
   weight: 6
   pattern: 'switched to|migrated to|换成|迁移到'
 quantified_impact:
   weight: 5
-  pattern: '\d+\s*(?:hours?|mins?|minutes?|seconds?|%|tokens?|小时|分钟|次)'
+  pattern: '(?<![A-Za-z0-9_.])\d+(?:\.\d+)?\s*(?:(?:hours?|mins?|minutes?|seconds?|tokens?)\b|%|小时|分钟|次)'
 workaround:
   weight: 4
   pattern: 'workaround|manually|hacky|手动|绕过'
   exclude: 'no (?:known )?workaround|without a workaround|无临时解决|无法绕过'
 recurring:
   weight: 3
-  pattern: 'every (?:day|time|week)|keeps? |repeated|frequently|反复|每天|每次'
+  pattern: 'every (?:day|time|week)|keeps? (?:failing|crashing|breaking|happening|resetting|losing|getting|returning)|repeated|frequently|反复|每天|每次'
 wish:
   weight: 1
   pattern: 'feature request|希望增加|建议增加'

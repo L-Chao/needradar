@@ -31,9 +31,25 @@ def replay(db, batch):
         return packet
 
 
-def prepare(db, topic, limit=12, force=False):
+def analysis_config(topic):
     context = topic.model_dump(include={"name", "description", "audience", "exclude", "analysis"})
-    config_key = sha256(encode([VERSION, context]).encode()).hexdigest()
+    return context, sha256(encode([VERSION, context]).encode()).hexdigest()
+
+
+def candidate_rows(db, topic, config_key, *, force=False):
+    return db.execute(
+        """SELECT v.*,p.source FROM candidates c
+        JOIN versions v ON v.id=c.version JOIN posts p ON p.id=c.post
+        WHERE c.topic=? AND (? OR NOT EXISTS (
+            SELECT 1 FROM items i JOIN batches b ON b.id=i.batch
+            WHERE i.version=v.id AND b.topic=c.topic AND b.config_key=? AND b.result IS NOT NULL))
+        """,
+        (topic.id, force, config_key),
+    ).fetchall()
+
+
+def prepare(db, topic, limit=12, force=False):
+    context, config_key = analysis_config(topic)
     with db:
         db.execute("BEGIN IMMEDIATE")
         if not force:
@@ -45,15 +61,7 @@ def prepare(db, topic, limit=12, force=False):
             ).fetchone()
             if pending:
                 return json.loads(pending[0])
-        rows = db.execute(
-            """SELECT v.*,p.source FROM candidates c
-            JOIN versions v ON v.id=c.version JOIN posts p ON p.id=c.post
-            WHERE c.topic=? AND (? OR NOT EXISTS (
-                SELECT 1 FROM items i JOIN batches b ON b.id=i.batch
-                WHERE i.version=v.id AND b.topic=c.topic AND b.config_key=? AND b.result IS NOT NULL))
-            """,
-            (topic.id, force, config_key),
-        ).fetchall()
+        rows = candidate_rows(db, topic, config_key, force=force)
         rows = select(rows, min(limit, topic.collection.max_candidates))
         if not rows:
             return {"id": None, "materials": [], "status": "no_pending"}

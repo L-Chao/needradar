@@ -262,14 +262,52 @@ def stats(days: Days = 14, topic: str | None = None):
 
 
 @command
-def evaluate(labels: Path | None = None, template: str | None = None):
-    """默认回放合成预筛样例。--template 批次ID 导出人工表，--labels 文件统计复核结果。"""
-    from . import evaluation
+def inspect(
+    topic: str | None = None,
+    run: Annotated[int | None, typer.Option(min=1)] = None,
+    limit: Annotated[int, typer.Option(min=1, max=100)] = 12,
+):
+    """解释待处理候选或指定采集运行的排名及配额，不创建批次。"""
+    from .screening import inspect_candidates
 
-    if labels and template:
-        raise ValueError("请单独使用 --template 或 --labels")
-    if not labels and not template:
+    with database() as db:
+        if run is not None and topic is None:
+            row = db.execute("SELECT topic FROM runs WHERE id=?", (run,)).fetchone()
+            if not row:
+                raise ValueError("未知采集运行")
+            topic = row[0]
+        config = get_topic(db, topic or "ai-coding", active=run is None)
+        output(inspect_candidates(db, config, run, limit))
+
+
+RunId = Annotated[int | None, typer.Option(min=1)]
+
+
+@command
+def evaluate(
+    labels: Path | None = None,
+    template: str | None = None,
+    compare_run: RunId = None,
+    candidate_template: RunId = None,
+    candidate_labels: Path | None = None,
+):
+    """回放合成样例，对比采集运行的预筛规则，或导出和核对人工标注。"""
+    from . import evaluation, screening
+
+    modes = [labels, template, compare_run, candidate_template, candidate_labels]
+    if sum(x is not None for x in modes) > 1:
+        raise ValueError("一次只能选择一种评估或导出方式")
+    if all(x is None for x in modes):
         output(evaluation.regression())
         return
     with database() as db:
-        output([evaluation.template(db, template)] if template else evaluation.evaluate(db, labels))
+        if compare_run is not None:
+            output(screening.compare_run(db, compare_run))
+        elif candidate_template is not None:
+            output(screening.candidate_template(db, candidate_template))
+        elif candidate_labels is not None:
+            output(screening.candidate_labels(db, candidate_labels))
+        elif template is not None:
+            output([evaluation.template(db, template)])
+        else:
+            output(evaluation.evaluate(db, labels))

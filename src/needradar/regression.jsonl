@@ -48,3 +48,43 @@
 {"text":"What is the future of AI?","signal":null}
 {"text":"刚刚报错了。","signal":null}
 {"text":"收到一封续费提醒。","signal":null}
+{"text": "I paid for that negligence from my new limit.", "signals": []}
+{"text": "1271417 Minimum", "signals": []}
+{"text": "Is there any hope", "signals": []}
+{"text": "keep learning", "signals": []}
+{"text": "The assistant wrote a script for me.", "signals": []}
+{"text": "Claude built a tool for this.", "signals": []}
+{"text": "I wrote a script and manually checked it.", "signals": ["self_built", "workaround"]}
+{"text": "I paid for a log viewer and saved 3 hours.", "signals": ["purchase", "quantified_impact"]}
+{"text": "We built our own tool every day.", "signals": ["self_built", "recurring"]}
+{"text": "I am looking for a workaround.", "signals": ["seeking", "workaround"]}
+{"text": "I would pay for a tool, but no known workaround.", "signals": ["budget"]}
+{"text": "Is there a tool to reconcile these files?", "signals": ["seeking"]}
+{"text": "Is there any software for this?", "signals": ["seeking"]}
+{"text": "I lose 12 minutes every time.", "signals": ["quantified_impact", "recurring"]}
+{"text": "The request takes 45 tokens.", "signals": ["quantified_impact"]}
+{"text": "The minimum value is 15.", "signals": []}
+{"text": "123minutesData", "signals": []}
+{"text": "I paid for my subscription plan.", "signals": []}
+{"text": "I am not willing to pay for this tool.", "signals": []}
+{"text": "I switched to a tool after repeated errors.", "signals": ["switching", "recurring"]}
+{"text": "I manually retry every time.", "signals": ["workaround", "recurring"]}
+{"text": "We just launched a product with a feature request.", "signals": ["wish", "promotion"]}
+{"text": "The issue is now fixed after 2 hours.", "signals": ["quantified_impact", "resolved"]}
+{"text": "我自己写了脚本，每次手动检查。", "signals": ["self_built", "workaround", "recurring"]}
+{"text": "有没有工具？我愿意付费。", "signals": ["budget", "seeking"]}
+{"text": "额度预算耗尽。", "signals": []}
+{"text": "I paid for a backup utility.", "signals": ["purchase"]}
+{"text": "We purchased a log viewer.", "signals": ["purchase"]}
+{"text": "I wrote a script.", "signals": ["self_built"]}
+{"text": "How can I export files?", "signals": ["seeking"]}
+{"text": "There is no known workaround.", "signals": []}
+{"text": "Keep learning new skills.", "signals": []}
+{"text": "Is there any hope for AI?", "signals": []}
+{"text": "The process keeps failing.", "signals": ["recurring"]}
+{"text": "I lose 7 seconds.", "signals": ["quantified_impact"]}
+{"text": "I paid for it with my quota.", "signals": []}
+{"text": "上下文预算不够。", "signals": []}
+{"text": "Codex wrote a script to show the keys.", "signals": []}
+{"text": "Is there an alternative to this exporter?", "signals": ["seeking"]}
+{"text": "每次耗时1.5小时。", "signals": ["quantified_impact", "recurring"]}

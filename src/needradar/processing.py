@@ -40,19 +40,31 @@ def clean(raw):
 
 
 RULES = yaml.safe_load(Path(__file__).with_name("signals.yaml").read_text(encoding="utf8"))
+BASELINE_RULES = yaml.safe_load(
+    Path(__file__).with_name("signals_v020.yaml").read_text(encoding="utf8")
+)
+BASELINE_VERSION = "screen-v020"
+SCREENING_VERSION = "screen-v021"
 PATTERNS = {k: re.compile(rule["pattern"], re.I) for k, rule in RULES.items()}
+BASELINE_PATTERNS = {k: re.compile(rule["pattern"], re.I) for k, rule in BASELINE_RULES.items()}
 
 
-def matches(text):
-    for key, pattern in PATTERNS.items():
-        exclude = RULES[key].get("exclude")
+def match_details(text, baseline=False):
+    rules, patterns = (BASELINE_RULES, BASELINE_PATTERNS) if baseline else (RULES, PATTERNS)
+    for key, pattern in patterns.items():
+        exclude = rules[key].get("exclude")
         for match in pattern.finditer(text):
             if exclude and re.search(
                 exclude, text[max(0, match.start() - 24) : match.end() + 45], re.I
             ):
                 continue
-            yield key, match.start()
+            yield key, match.start(), match.group()
             break
+
+
+def matches(text):
+    for key, pos, _ in match_details(text):
+        yield key, pos
 
 
 def signals(text):
@@ -86,27 +98,42 @@ def excerpts(body):
     return [{"start": a, "text": body[a:b]} for a, b in merged]
 
 
-def select(rows, limit):
-    """Reserve source slots, cap each GitHub repository, then fill spare slots."""
-    ranked = sorted(
-        rows,
-        key=lambda r: (priority(signals(r["title"] + " " + r["body"])), r["created"], -r["id"]),
-        reverse=True,
-    )
-    selected = set()
-    counts = Counter()
-    repos = Counter()
-    for quota, cap in [(1, True), (2, True), (limit, True), (limit, False)]:
-        for r in ranked:
+def rank(rows, limit, baseline=False):
+    """Rank and select with explainable source reservations and repository caps."""
+    rules = BASELINE_RULES if baseline else RULES
+    entries = []
+    for row in rows:
+        hits = list(match_details(row["title"] + " " + row["body"], baseline))
+        entries.append(dict(row=row, hits=hits, score=sum(rules[k]["weight"] for k, _, _ in hits)))
+    entries.sort(key=lambda e: (e["score"], e["row"]["created"], -e["row"]["id"]), reverse=True)
+    selected, counts, repos = set(), Counter(), Counter()
+    for quota, cap, reason in [
+        (1, True, "source_first"),
+        (2, True, "source_second"),
+        (limit, True, "rank"),
+        (limit, False, "cap_relaxed"),
+    ]:
+        for entry in entries:
             if len(selected) >= limit:
                 break
-            source = r["source"]
-            if r["id"] in selected or counts[source] >= quota:
+            row = entry["row"]
+            source = row["source"]
+            if row["id"] in selected or counts[source] >= quota:
                 continue
-            repo = r["url"].split("/issues/")[0].casefold()
+            repo = row["url"].split("/issues/")[0].casefold()
             if cap and source == "github" and repos[repo] >= max(1, limit // 2):
+                entry["selection_reason"] = "repository_cap"
                 continue
-            selected.add(r["id"])
+            selected.add(row["id"])
+            entry["selection_reason"] = reason
             counts[source] += 1
             repos[repo] += 1
-    return [r for r in ranked if r["id"] in selected]
+    for index, entry in enumerate(entries, 1):
+        entry["rank"] = index
+        entry["selected"] = entry["row"]["id"] in selected
+        entry.setdefault("selection_reason", "outside_limit")
+    return entries
+
+
+def select(rows, limit):
+    return [entry["row"] for entry in rank(rows, limit) if entry["selected"]]

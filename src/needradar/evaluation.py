@@ -1,24 +1,12 @@
 """Deterministic rule regression and optional human-reviewed batch evaluation."""
 
 import json
-import re
 from pathlib import Path
 from typing import Literal
 
 from .batches import snapshot
-from .processing import signals
+from .processing import BASELINE_VERSION, SCREENING_VERSION, match_details, signals
 from .topics import Model
-
-# Frozen v0.1 patterns. They only serve as a baseline for the offline fixtures.
-BASELINE = {
-    "workaround": r"workaround|wrote (?:a |my own )?script|manually|hacky|手动|自制|绕过",
-    "quantified_impact": r"\d+\s*(?:hours?|mins?|minutes?|seconds?|%|tokens?|小时|分钟|次)",
-    "recurring": r"every (?:day|time|week)|keeps? |repeated|frequently|反复|每天|每次",
-    "seeking": r"looking for|alternative|how (?:do|can) (?:i|you)|替代|求推荐",
-    "switching": r"switched to|migrated to|换成|迁移到",
-    "budget": r"budget|would pay|willing to pay|愿意付|预算",
-    "purchase": r"\bpaid\b|bought|purchased|付费|花了",
-}
 
 
 def ratio(n, d):
@@ -31,13 +19,15 @@ def regression():
     for i, line in enumerate(lines, 1):
         row = json.loads(line)
         text = row["text"]
-        expected = [row["signal"]] if row["signal"] else []
-        old = [k for k, pattern in BASELINE.items() if re.search(pattern, text, re.I)]
+        expected = row.get("signals", [row["signal"]] if row.get("signal") else [])
+        old = [k for k, _, _ in match_details(text, baseline=True)]
         for name, actual in [("baseline", old), ("current", signals(text))]:
-            if actual != expected:
+            if set(actual) != set(expected):
                 errors[name].append(dict(line=i, expected=expected, actual=actual))
     return dict(
-        dataset="synthetic-single-signal",
+        dataset="synthetic-signal-regression",
+        baseline_version=BASELINE_VERSION,
+        rule_version=SCREENING_VERSION,
         cases=len(lines),
         errors=errors,
         exact_match={k: ratio(len(lines) - len(v), len(lines)) for k, v in errors.items()},
@@ -67,7 +57,7 @@ def template(db, batch):
 
 
 def evaluate(db, file):
-    cases = json.loads(file.read_text(encoding="utf8"))
+    cases = json.loads(file.read_text(encoding="utf-8-sig"))
     if not isinstance(cases, list) or not cases:
         raise ValueError("需要非空的复核 JSON 数组")
     total = good = correct = predicted = actual = parsed = valid = references = 0
