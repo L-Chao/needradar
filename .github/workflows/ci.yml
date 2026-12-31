@@ -36,3 +36,4 @@ jobs:
           "$bin/needradar" doctor
           "$bin/needradar" templates
           "$bin/needradar" evaluate
+          "$bin/needradar" track list

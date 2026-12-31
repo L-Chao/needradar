@@ -17,6 +17,12 @@ description: Discover interview-worthy product opportunities for solo developers
 - 只在用户明确表达个人判断且能唯一确定机会 ID 时调用 `uv run needradar feedback ID --status STATUS`。收藏 saved、待调查 investigate、验证中 validating、已验证 validated、已否定 rejected、忽略 ignored。确认和否定需用 --reason 记录用户给出的理由。不得代替用户做个人判断。
 - 重审历史时，先通过 history 定位报告，用 `uv run needradar prepare --from-batch BATCH` 重放原批次。只看本地时跳过采集。
 
+## 预筛与跨日报追踪
+
+- 用 `inspect --topic ID` 检查待处理候选，`inspect --run N` 和 `evaluate --compare-run N` 查看指定采集的入选理由和新旧规则差异。规则命中不证明发生交易。用 `evaluate --candidate-template N` 导出私有复核表，用户填写后用 `evaluate --candidate-labels FILE` 评估。不得代填人工判断。
+- 用 `track suggest --topic ID` 查找同主题的相似卡片，用 `track list` 和 `track show GROUP` 查看已确认的分组。结合原帖核对人群、任务与痛点，区分新增原帖、原帖更新、重复分析和未确认建议。相似度不能证明需求相同，样本变化不能代表市场增长。
+- 仅用户明确授权具体操作并能唯一确定编号时，才可用 `track create A B --name NAME`、`track add GROUP ID`、`track remove GROUP ID`、`track reject A B`、`track rename`、`track archive` 或 `track restore`。A、B 和 ID 为机会编号，GROUP 为追踪组编号。拒绝配对不改变个人反馈。
+
 ## 研究流程
 
 1. 查新运行 `uv run needradar collect --topic ID`。区分空结果、无新增、截断和失败。全部失败则说明原因，不能把历史日报当作本次结果。只采集时到此结束。

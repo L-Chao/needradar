@@ -14,13 +14,15 @@ import yaml
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import batches, collection, library, reports
+from . import batches, collection, library, reports, tracking
 from .library import Grade, Status
 from .storage import database, get_topic, home, save_topic
 from .topics import Topic
 from .topics import templates as catalog
 
 app = typer.Typer(no_args_is_help=True, help="NeedRadar · 拾需", pretty_exceptions_enable=False)
+track_app = typer.Typer(no_args_is_help=True, help="跨日报追踪与人工确认关联。")
+app.add_typer(track_app, name="track")
 
 
 def main():
@@ -32,7 +34,7 @@ def main():
     app()
 
 
-def command(fn):
+def guarded(fn):
     @wraps(fn)
     def run(*args, **kwargs):
         try:
@@ -49,7 +51,11 @@ def command(fn):
             typer.echo(str(exc), err=True)
         raise typer.Exit(1)
 
-    return app.command()(run)
+    return run
+
+
+def command(fn):
+    return app.command()(guarded(fn))
 
 
 def output(data):
@@ -91,7 +97,7 @@ def collect(topic: str = "ai-coding"):
     """按主题采集，展示每条查询的状态。"""
     with (
         database() as db,
-        httpx.Client(timeout=15, headers={"User-Agent": "NeedRadar/0.2"}) as client,
+        httpx.Client(timeout=15, headers={"User-Agent": "NeedRadar/0.3"}) as client,
     ):
         summary = collection.collect(db, get_topic(db, topic), client)
         if summary["status"] == "failed":
@@ -311,3 +317,80 @@ def evaluate(
             output([evaluation.template(db, template)])
         else:
             output(evaluation.evaluate(db, labels))
+
+
+def track_command(fn):
+    return track_app.command(name=fn.__name__.removeprefix("track_"))(guarded(fn))
+
+
+@track_command
+def track_suggest(topic: str = "ai-coding"):
+    """按相似度列出待确认的机会配对，不修改关联。"""
+    from .similarity import suggest
+
+    with database() as db:
+        get_topic(db, topic, active=False)
+        output(suggest(db, topic))
+
+
+@track_command
+def track_create(ids: list[int], name: Annotated[str, typer.Option()]):
+    """用同主题机会编号创建追踪组。"""
+    with database() as db:
+        output(tracking.create(db, ids, name))
+
+
+@track_command
+def track_list(topic: str | None = None, archived: bool = False):
+    """列出活跃组，或用 --archived 查看归档组。"""
+    with database() as db:
+        output(tracking.list_tracks(db, topic, archived))
+
+
+@track_command
+def track_show(track: int):
+    """查看组内机会、去重证据和近两周变化。"""
+    with database() as db:
+        output(tracking.show(db, track))
+
+
+@track_command
+def track_add(track: int, opportunity: int):
+    """确认将一个机会加入追踪组。"""
+    with database() as db:
+        output(tracking.add(db, track, opportunity))
+
+
+@track_command
+def track_remove(track: int, opportunity: int):
+    """撤销成员关联，保留机会及反馈。"""
+    with database() as db:
+        output(tracking.remove(db, track, opportunity))
+
+
+@track_command
+def track_reject(left: int, right: int):
+    """拒绝两个机会的配对建议。"""
+    with database() as db:
+        output(tracking.reject(db, left, right))
+
+
+@track_command
+def track_rename(track: int, name: Annotated[str, typer.Option()]):
+    """修改组名。"""
+    with database() as db:
+        output(tracking.rename(db, track, name))
+
+
+@track_command
+def track_archive(track: int):
+    """归档指定的追踪组。"""
+    with database() as db:
+        output(tracking.archive(db, track))
+
+
+@track_command
+def track_restore(track: int):
+    """恢复归档的追踪组。"""
+    with database() as db:
+        output(tracking.restore(db, track))
