@@ -21,7 +21,20 @@ Open the repository in Codex with permission to read and write local files, run 
 
 > Use $needradar to collect the last seven days of AI coding discussions. Focus on developers who wrote scripts to solve a problem. Group similar needs and report up to three opportunities with original links, workarounds, buying signals, counterevidence and interview questions.
 
-For offline review, ask the host to analyze only pending local material. If discovery is unavailable, ask it to follow the [project Skill](.agents/skills/needradar/SKILL.md) directly. The workflow was exercised in Codex. The Claude Code project entry links to the same Skill. Live Claude Code testing is pending. No server, scheduler or independent model runs in this MVP.
+For offline review, ask the host to analyze only pending local material. If discovery is unavailable, ask it to follow the [project Skill](.agents/skills/needradar/SKILL.md) directly. The workflow was exercised in Codex. The Claude Code entry is a synchronized regular file, so Windows needs no symlinks. Live Claude Code testing is pending. No server, scheduler or independent model runs in this MVP.
+
+On Windows, use PowerShell 7 in the project root. Keep the same data directory in each terminal. Use your existing directory if you already have a database.
+
+```powershell
+$env:NEEDRADAR_HOME = "$PWD\.needradar"
+$env:PYTHONUTF8 = "1"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+uv sync --locked
+uv run needradar init
+uv run needradar doctor
+```
+
+Use `.venv\Scripts\needradar.exe` for local access and `import-analysis --id BATCH_ID --file analysis.json` in PowerShell. Save JSON as UTF-8. PowerShell 7.4 or newer supports direct native command redirection.
 
 ## Manual workflow
 
@@ -76,9 +89,46 @@ Use `feedback ID --status investigate` with an opportunity ID to save your judgm
 
 Use `prepare --from-batch BATCH_ID` to replay an archived packet and schema. Opening an older database migrates it automatically. Old pending packets and reports remain usable. A new prompt version can revisit previously analyzed material.
 
+## Track needs across reports
+
+```sh
+uv run needradar track suggest --topic ai-coding
+uv run needradar track list
+uv run needradar track show 1
+```
+
+Migration 004 preserves old reports and feedback. Suggestions compare different batches within a topic using weighted word and Chinese bigram overlap. Review the evidence before confirming. The initial threshold is 0.35, with up to three suggestions per new card. Nothing is linked automatically.
+
+Use the following examples individually after substituting real IDs. Create and reject take opportunity IDs. Other changes start with the track ID.
+
+```sh
+uv run needradar track create 1 3 --name "Usage diagnostics"
+uv run needradar track add 1 5
+uv run needradar track remove 1 5
+uv run needradar track reject 1 4
+uv run needradar track rename 1 --name "Local diagnostics"
+uv run needradar track archive 1
+uv run needradar track list --archived
+uv run needradar track restore 1
+```
+
+An opportunity can belong to one active track. Restoring a group with conflicting members fails atomically. Removing the last member archives the empty group permanently. Rejecting a suggestion hides the pair until manual confirmation. Track names appear in reports, so avoid private details. The digest counts newly included posts and updates separately, including older evidence when first linked. Replays and re-adding a member do not inflate counts. Detail compares the last seven local days including today with the preceding seven, using the first analysis date of each distinct post among member cards. Missing authors and cross-platform accounts limit interpretation.
+
 ## Quality checks
 
-`uv run needradar evaluate` compares rule matches on 50 synthetic cases. Use `evaluate --template BATCH_ID > review.json` to export a private review form. Fill in the host model, first_parse boolean, relevant booleans in report JSON order and payment_by_ref for every material (none, interest, request, budget or paid). Keep materials unchanged. Run `evaluate --labels review.json` to compare labels, references and original URLs with the frozen batch. A null metric has no denominator. Initial parse rates cover reviewed, eventually imported batches only.
+`uv run needradar evaluate` compares rule matches on 90 synthetic cases. Use `evaluate --template BATCH_ID > review.json` to export a private review form. Fill in the host model, first_parse boolean, relevant booleans in report JSON order and payment_by_ref for every material (none, interest, request, budget or paid). Keep materials unchanged. Run `evaluate --labels review.json` to compare labels, references and original URLs with the frozen batch. A null metric has no denominator. Initial parse rates cover reviewed, eventually imported batches only.
+
+Use the numeric run ID returned by collect to compare the same frozen post versions with v0.2.0. These commands do not create batches. Plain inspect ranks the pending queue. An unfinished batch still takes precedence in prepare.
+
+```sh
+uv run needradar inspect --topic ai-coding --limit 12
+uv run needradar inspect --run 1
+uv run needradar evaluate --compare-run 1
+uv run needradar evaluate --candidate-template 1 > review-candidates.json
+uv run needradar evaluate --candidate-labels review-candidates.json
+```
+
+Inspect shows matching text, weights, rank and selection reasons. The comparison lists entering and dropped version IDs for a 12-post selection. The private review template includes full cleaned bodies, including unselected posts. Keep the order and materials intact. Before running the last command, label each post with relevant (boolean), action (none, self_built, workaround, switching, other), payment_type (none, interest, request, budget, paid) and payment_object (unknown only for none, otherwise software or service). Metrics cover selected relevance, missed relevant posts, actions and purchase signal precision and recall across all candidates. Ranking changes alone cannot establish quality.
 
 ## Storage and troubleshooting
 

@@ -23,7 +23,23 @@ uv run needradar topics
 
 > 只分析本地待处理材料，不联网。没有足够证据就给空结果。
 
-Claude Code 可通过项目内的目录链接读取同一份 Skill。宿主未自动发现 Skill 时，可要求它读取上述文件并按步骤操作。已在本次 Codex 会话跑通，Claude Code 未实机验证。可直接阅读[首次验收报告](examples/ai-coding-2026-12-28.md)，无需联网或安装。项目不启动 Web、调度器或独立模型。
+Claude Code 入口使用同内容的普通文件，Windows 检出无需符号链接。宿主未自动发现 Skill 时，可要求它直接读取上述文件。Codex 已实测，Claude Code 尚未实机验证。可直接阅读[首次验收报告](examples/ai-coding-2026-12-28.md)。项目不启动 Web、调度器或独立模型。
+
+### Windows PowerShell
+
+在仓库根目录打开 PowerShell 7，以下示例把数据放在项目的私有目录。已有数据库请沿用原目录。新终端须重新设置相同的 `NEEDRADAR_HOME`。
+
+```powershell
+$env:NEEDRADAR_HOME = "$PWD\.needradar"
+$env:PYTHONUTF8 = "1"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+uv sync --locked
+uv run needradar init
+uv run needradar doctor
+uv run needradar inspect
+```
+
+已安装环境可直接运行 `.venv\Scripts\needradar.exe`。导入时请用 `uv run needradar import-analysis --id BATCH_ID --file analysis.json`。复核 JSON 保存为 UTF-8，PowerShell 7.4 及以上可直接重定向命令输出。
 
 ## 逐步运行，或手动复筛
 
@@ -66,6 +82,33 @@ uv run needradar opportunities --status investigate
 
 用 `prepare --from-batch BATCH_ID` 重放已归档的原始材料和契约。首次打开旧库会自动升级反馈表结构，旧报告保留。待导入的原批次仍使用原来的 Schema。新版提示词单独计算处理进度，升级后同一材料可能进入新版队列。
 
+## 跨日报追踪
+
+```sh
+uv run needradar track suggest --topic ai-coding
+uv run needradar track list
+uv run needradar track show 1
+```
+
+首次打开旧库时自动升级至迁移 004，已有卡片不会自动归组。建议仅比较同主题的不同日报批次，按痛点、场景、人群、现有办法和标题加权，分值至少 0.35，每张新卡最多三对。请根据原帖确认人群、任务和困难是否一致。建议不改变反馈和评分。
+
+以下是相互独立的操作示例。请先替换编号，再按自己的判断执行。创建和拒绝使用机会编号，其他命令的第一个参数是追踪组编号。
+
+```sh
+uv run needradar track create 1 3 --name "额度异常诊断"
+uv run needradar track add 1 5
+uv run needradar track remove 1 5
+uv run needradar track reject 1 4
+uv run needradar track rename 1 --name "本地日志诊断"
+uv run needradar track archive 1
+uv run needradar track list --archived
+uv run needradar track restore 1
+```
+
+每条机会只能属于一个活跃组。移除最后一条会自动归档，空组不能恢复。恢复已归档组时若成员已在其他活跃组，操作会整体取消。拒绝配对仅隐藏该建议，之后可手动确认。每张卡的个人反馈、证据和历史快照独立保留。
+
+`track show` 按原帖去重，展示各平台可区分账号、行动、付费对象、来源及更新版本。近七天含今天，和此前七天按每帖首次在组内证据中归档的本地日期比较。日报只列出自上期以来首次纳入追踪的帖子和新增版本，以及本批待确认配对数。新纳入可能包含历史材料，重审或移除后重新加入同一证据不重复计数。组名会进入日报，请勿填写私密信息。
+
 ## 订阅其他领域
 
 ```sh
@@ -98,7 +141,32 @@ uv run needradar evaluate --template BATCH_ID > review.json
 uv run needradar evaluate --labels review.json
 ```
 
-第一条对比新旧规则在 50 条**合成**单信号样例上的精确匹配。后两条用于真实批次，请先人工填写 review.json。按报告 JSON 中卡片顺序填写 relevant 布尔值，按原帖编号为 payment_by_ref 填写 none、interest、request、budget 或 paid，记录宿主 model 和首次输出能否直接导入 first_parse。多个批次可合成一个数组。模板含公开材料，请私有保存，保留 materials 原样。评估时会核对材料、引用编号与原帖链接。无分母时值为 null，不能据此宣称达标。首次解析率只覆盖最终完成且被复核的批次。
+第一条在 90 条中英文合成样例上对比规则。后两条用于真实分析批次。按报告 JSON 中卡片顺序填写 relevant 布尔值，按材料编号为 payment_by_ref 填写 none、interest、request、budget 或 paid，记录宿主 model 和首次输出能否直接导入 first_parse。多个批次可合成一个数组。保留 materials 原样。首次解析率只覆盖最终完成且被复核的批次。
+
+### 检查候选排序和漏选
+
+用 `collect` 返回的数字 run 替换下面的 1。以下命令只查看本地数据，不创建分析批次。
+
+```sh
+uv run needradar inspect --topic ai-coding --limit 12
+uv run needradar inspect --run 1 --limit 12
+uv run needradar evaluate --compare-run 1
+uv run needradar evaluate --candidate-template 1 > review-candidates.json
+uv run needradar evaluate --candidate-labels review-candidates.json
+```
+
+`inspect` 默认按当前规则排列待处理队列。有未完成的冻结批次时，`prepare` 会先返回该批次。`--run` 只对该次采集去重后的原帖版本重新排序。输出含命中原词、标签、权重、排名和来源配额或仓库上限等原因。对比命令固定选 12 条，entered 和 dropped 列出相对于 v0.2.0 换入和换出的版本编号。
+
+逐帖复核表含完整清洗正文，请私有保存。保留所有材料及顺序，人工填写四个字段后执行最后一条命令。
+
+| 字段 | 取值 |
+|---|---|
+| relevant | 与主题相关且有具体需求时填 true，否则填 false |
+| action | none、self_built、workaround、switching、other 中的主要行为 |
+| payment_type | none、interest、request、budget、paid |
+| payment_object | 无线索时填 unknown，有线索时填 software 或 service |
+
+评估返回入选相关率、漏选相关帖数、采取行动的入选帖数，以及全体候选的购买信号精确率和召回率。预筛指标与日报付费判断分开统计。无分母时为 null。未标注时只能观察排序变化。
 
 ## 数据与排错
 
