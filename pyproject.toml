@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-needradar = "needradar.cli:app"
+needradar = "needradar.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.9"]

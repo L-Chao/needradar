@@ -7,12 +7,15 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
+      - run: uv run --locked python scripts/sync_skill.py --check
       - run: uv run --locked ruff check
       - run: uv run --locked ruff format --check
       - run: uv run --locked pytest -q
@@ -23,10 +26,13 @@ jobs:
           export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/smoke"
           export NEEDRADAR_HOME="$RUNNER_TEMP/data"
           uv sync --locked --no-dev --no-install-project
-          uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" --no-deps dist/*.whl
-          uv pip check --python "$UV_PROJECT_ENVIRONMENT/bin/python"
-          export PATH="$UV_PROJECT_ENVIRONMENT/bin:$PATH"
-          needradar init
-          needradar doctor
-          needradar templates
-          needradar evaluate
+          bin="$UV_PROJECT_ENVIRONMENT/bin"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            bin="$(cygpath -u "$UV_PROJECT_ENVIRONMENT")/Scripts"
+          fi
+          uv pip install --python "$bin/python" --no-deps dist/*.whl
+          uv pip check --python "$bin/python"
+          "$bin/needradar" init
+          "$bin/needradar" doctor
+          "$bin/needradar" templates
+          "$bin/needradar" evaluate

@@ -23,6 +23,15 @@ from .topics import templates as catalog
 app = typer.Typer(no_args_is_help=True, help="NeedRadar · 拾需", pretty_exceptions_enable=False)
 
 
+def main():
+    # Windows defaults to a local code page when a pipe or file is attached.
+    if sys.platform == "win32":
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if stream is not None and not stream.isatty() and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf8")
+    app()
+
+
 def command(fn):
     @wraps(fn)
     def run(*args, **kwargs):
@@ -117,7 +126,7 @@ def import_analysis(
     """从标准输入或文件校验并导入 JSON。"""
     if stdin == (file is not None):
         raise ValueError("请选择 --stdin 或 --file PATH")
-    raw = sys.stdin.read() if stdin else file.read_text(encoding="utf8")
+    raw = sys.stdin.read() if stdin else file.read_text(encoding="utf-8-sig")
     with database() as db:
         data = batches.submit(db, id, raw)
     output(reports.write(data))

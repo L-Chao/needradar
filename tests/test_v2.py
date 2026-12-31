@@ -132,10 +132,12 @@ def test_cli_v2(db, topic, now, issue, card, monkeypatch):
 
 def test_skill_discovery():
     src = Path(".agents/skills/needradar/SKILL.md")
-    assert src.read_text() == Path(".claude/skills/needradar/SKILL.md").read_text()
+    target = Path(".claude/skills/needradar/SKILL.md")
+    assert not target.parent.is_symlink() and not target.is_symlink()
+    assert src.read_text(encoding="utf8") == target.read_text(encoding="utf8")
     import yaml
 
-    header = yaml.safe_load(src.read_text().split("---")[1])
+    header = yaml.safe_load(src.read_text(encoding="utf8").split("---")[1])
     assert header["name"] == "needradar" and 0 < len(header["description"]) <= 1024
 
 

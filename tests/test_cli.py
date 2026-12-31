@@ -44,7 +44,7 @@ def test_skill_flow(monkeypatch, tmp_path, issue, story, card):
     assert bad.exit_code == 1 and "title" in bad.output
     data = json.dumps(dict(opportunities=[card]))
     paths = invoke(*args, "--stdin", data=data)
-    assert issue["html_url"] in Path(paths["md"]).read_text()
+    assert issue["html_url"] in Path(paths["md"]).read_text(encoding="utf8")
     path = tmp_path / "analysis.json"
     path.write_text(data)
     assert invoke(*args, "--file", str(path)) == paths

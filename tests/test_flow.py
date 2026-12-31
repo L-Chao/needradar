@@ -70,7 +70,9 @@ def test_version_frozen_idempotent_export(db, topic, now, issue, card):
     assert snapshot(db, batch=batch["id"]) == first
     path = Path(write(first)["md"])
     path.unlink()
-    assert Path(write(snapshot(db, batch=batch["id"]))["md"]).read_text() == markdown(first)
+    assert Path(write(snapshot(db, batch=batch["id"]))["md"]).read_text(
+        encoding="utf8"
+    ) == markdown(first)
     forced = prepare(db, topic, force=True)
     assert submit(db, forced["id"], raw)["revision"] == 3
     assert db.execute("SELECT count(*) FROM opportunities").fetchone()[0] == 2
@@ -216,4 +218,4 @@ def test_report_write_failure_is_recoverable(db, topic, now, issue, monkeypatch)
             write(report)
     assert submit(db, batch["id"], EMPTY) == report
     restored = write(snapshot(db, batch=batch["id"]))
-    assert json.loads(Path(restored["json"]).read_text()) == report
+    assert json.loads(Path(restored["json"]).read_text(encoding="utf8")) == report
